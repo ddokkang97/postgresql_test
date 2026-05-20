@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="pg_common_SQL">
+
+    <select id="getElementClassCode_commonSelect" resultType="java.util.HashMap">
+        SELECT DISTINCT
+            TI.ClassCode AS CODE,
+            TD.Name AS NAME,
+            COALESCE(TIT.Icon, 'img_job.png') AS ICON
+        FROM XBOLTADM.TB_ELEMENT TE
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TI
+               ON TI.ItemID = TE.ObjectID
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TD
+               ON TD.TypeCode = TI.ClassCode
+              AND TD.Category = 'CLS'
+              AND TD.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_TYPE TIT
+               ON TI.ItemTypeCode = TIT.ItemTypeCode
+        WHERE TE.ClassCode IS NOT NULL
+          AND TE.CategoryCode IN ('OJ','MOJ')
+          AND TE.ModelID = CAST(#{modelID} AS bigint)
+        ORDER BY TI.ClassCode ASC
+    </select>
+
+    <select id="getGroupElementCode_commonSelect" resultType="java.util.HashMap">
+        SELECT
+            TE.ElementID AS CODE,
+            TIA.PlainText AS NAME,
+            COALESCE(TIT.Icon, 'img_job.png') AS ICON,
+            TI.ItemID
+        FROM XBOLTADM.TB_ELEMENT TE
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TI
+               ON TI.ItemID = TE.ObjectID
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIA
+               ON TIA.ItemID = TE.ObjectID
+              AND TIA.AttrTypeCode = 'AT00001'
+              AND TIA.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_TYPE TIT
+               ON TI.ItemTypeCode = TIT.ItemTypeCode
+        WHERE TE.ModelID = CAST(#{modelID} AS bigint)
+          AND TI.ClassCode = #{classCode}
+          AND TE.ElementID IN (
+                SELECT DISTINCT Parent
+                FROM XBOLTADM.TB_ELEMENT
+                WHERE ModelID = CAST(#{modelID} AS bigint)
+                  AND Parent &lt;&gt; (CAST(#{modelID} AS bigint) + 1)
+          )
+        ORDER BY TIA.PlainText ASC
+    </select>
+
+    <select id="getGroupElementClassCode_commonSelect" resultType="java.util.HashMap">
+        SELECT DISTINCT
+            TI.ClassCode AS CODE,
+            TD.Name AS NAME
+        FROM XBOLTADM.TB_ELEMENT TE
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TI
+               ON TI.ItemID = TE.ObjectID
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TD
+               ON TD.TypeCode = TI.ClassCode
+              AND TD.Category = 'CLS'
+              AND TD.LanguageID = CAST(#{languageID} AS integer)
+        WHERE TE.ClassCode IS NOT NULL
+          AND TE.CategoryCode IN ('OJ','MOJ')
+          AND TE.ModelID = CAST(#{modelID} AS bigint)
+          AND TE.ElementID IN (
+                SELECT DISTINCT Parent
+                FROM XBOLTADM.TB_ELEMENT
+                WHERE ModelID = CAST(#{modelID} AS bigint)
+                  AND Parent &lt;&gt; (CAST(#{modelID} AS bigint) + 1)
+                  AND CategoryCode IN ('OJ','MOJ')
+          )
+        ORDER BY TD.Name ASC
+    </select>
+
+</mapper>

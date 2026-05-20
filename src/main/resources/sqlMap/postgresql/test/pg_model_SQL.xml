@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="pg_model_SQL">
+
+    <select id="getModelViewer" resultType="java.util.HashMap">
+        SELECT
+            COALESCE(TM.ModelID::text, #{ItemID}) AS ModelID,
+            TM.ModelTypeCode,
+            TM.ItemID,
+            TM.Status,
+            TMT.ModelXML,
+            TM.Blocked AS ModelBlocked,
+            TM.IsPublic AS ModelIsPublic,
+            TMT.Name AS ModelName,
+            TM.MTCategory,
+            TCD.Name AS ModelTypeName,
+            TM.Dx,
+            TM.Dy,
+            TM.IsModel,
+            TM.ChangeSetID,
+            COALESCE(TMNU.URL, '') AS MenuURL,
+            COALESCE(TM.Zoom, 1) AS Zoom,
+            COALESCE(TMTP.ZoomOption, '') AS ZoomOption,
+            TD.Name AS MCName,
+            COALESCE(to_char(TM.LastUpdated, 'YYYY/MM/DD'), '-') AS LastUpdated
+        FROM XBOLTADM.TB_MODEL TM
+        LEFT OUTER JOIN XBOLTADM.TB_MODEL_TXT TMT
+               ON TM.ModelID = TMT.ModelID
+              AND TMT.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TCD
+               ON TCD.TypeCode = TM.ModelTypeCode
+              AND TCD.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TD
+               ON TD.TypeCode = TM.MTCategory
+              AND TD.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_MODEL_TYPE TMTP
+               ON TMTP.ModelTypeCode = TM.ModelTypeCode
+        LEFT OUTER JOIN XBOLTADM.TB_MENU TMNU
+               ON TMNU.MenuID = TMTP.MenuID
+        WHERE TM.Status IS NOT NULL
+        <choose>
+            <when test="ModelID != null and ModelID != ''">
+                AND TM.ModelID = CAST(#{ModelID} AS bigint)
+            </when>
+            <otherwise>
+                AND TM.MTCategory = #{MTCategory}
+                AND TM.ItemID = #{ItemID}
+            </otherwise>
+        </choose>
+        ORDER BY TM.ModelID DESC
+        LIMIT 1
+    </select>
+
+    <select id="getElementItemList_gridList" resultType="java.util.HashMap">
+        SELECT
+            ROW_NUMBER() OVER(ORDER BY TE.SortNum ASC) AS RNUM,
+            COALESCE(TI.Identifier, '') AS Identifier,
+            TIA.PlainText AS ItemName,
+            TD.Name AS ClassName,
+            TI.ItemID,
+            TE.ModelID,
+            TE.ElementID,
+            COALESCE(TIT.Icon, 'img_job.png') AS ItemTypeImg,
+            COALESCE(XBOLTADM.fn_GetMyAbsPathForList(TI.ItemID, CAST(#{languageID} AS integer)), '') AS Path,
+            COM.Name AS ComTeamName,
+            OWN.TeamID AS OwnerTeamID,
+            OWN.Name AS OwnerTeamName,
+            COALESCE(TM.Name, '') || CASE WHEN COALESCE(TM.NameEN, '') != '' THEN '(' || COALESCE(TM.NameEN, '') || ')' ELSE '' END AS AuthorName,
+            COALESCE(TE.SortNum::text, '') AS SortNum,
+            to_char(TI.LastUpdated, 'YYYY/MM/DD') AS LastUpdated,
+            TI.Status,
+            TDS.Name AS StatusName,
+            TI.ClassCode,
+            TI.AuthorID,
+            TI.Blocked,
+            TI.Deleted,
+            TIA2.PlainText AS ProcType,
+            CASE TI.Status
+                WHEN 'NEW1' THEN '&lt;span style=color:blue;font-weight:bold&gt;' || TDS.Name || '&lt;/span&gt;'
+                WHEN 'MOD1' THEN '&lt;span style=color:orange;font-weight:bold&gt;' || TDS.Name || '&lt;/span&gt;'
+                WHEN 'MOD2' THEN '&lt;span style=color:orange;font-weight:bold&gt;' || TDS.Name || '&lt;/span&gt;'
+                ELSE '&lt;span style=color:#000000&gt;' || TDS.Name || '&lt;/span&gt;'
+            END AS ItemStatusText,
+            COALESCE(TIC.Icon, '') AS ClassIcon,
+            TI.ClassCode AS parent
+        FROM XBOLTADM.TB_ELEMENT TE
+        JOIN XBOLTADM.TB_ITEM TI
+          ON TE.Link = TI.ItemID
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIA
+          ON TIA.ItemID = TI.ItemID
+         AND TIA.AttrTypeCode = 'AT00001'
+         AND TIA.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIA2
+          ON TIA2.ItemID = TI.ItemID
+         AND TIA2.AttrTypeCode = 'AT00036'
+         AND TIA2.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TD
+          ON TD.TypeCode = TI.ClassCode
+         AND TD.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_TYPE TIT
+          ON TI.ItemTypeCode = TIT.ItemTypeCode
+        LEFT OUTER JOIN XBOLTADM.TB_TEAM_TXT COM
+          ON TI.CompanyID = COM.TeamID
+         AND COM.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_TEAM_TXT OWN
+          ON TI.OwnerTeamID = OWN.TeamID
+         AND OWN.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_MEMBER TM
+          ON TI.AuthorID = TM.MemberID
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TDS
+          ON TDS.TypeCode = TI.Status
+         AND TDS.LanguageID = CAST(#{languageID} AS integer)
+         AND TDS.Category = 'ITMSTS'
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_CLASS TIC
+          ON TI.ClassCode = TIC.ItemClassCode
+        WHERE TE.ModelID = CAST(#{modelID} AS bigint)
+        <choose>
+            <when test='cxnYN != "Y"'>
+                AND TE.CategoryCode IN ('OJ','MOJ','TXT')
+            </when>
+            <otherwise>
+                AND TE.CategoryCode IN ('MCN')
+            </otherwise>
+        </choose>
+        <if test="itemIDs != null and itemIDs != ''">
+            AND TE.Link IN (${itemIDs})
+        </if>
+        <if test="classCode != null and classCode != ''">
+            AND TI.ClassCode = #{classCode}
+        </if>
+        <if test="searchValue != null and searchValue != ''">
+            <choose>
+                <when test="searchKey.equals('Name')">
+                    AND TIA.PlainText ILIKE CONCAT('%', #{searchValue}, '%')
+                </when>
+                <when test="searchKey.equals('ID')">
+                    AND TI.Identifier ILIKE CONCAT('%', #{searchValue}, '%')
+                </when>
+            </choose>
+        </if>
+        <if test="itemTypeCode != null and itemTypeCode != ''">
+            AND TI.ItemTypeCode = #{itemTypeCode}
+        </if>
+        <if test="srType != null and srType != ''">
+            AND TIA2.PlainText = #{srType}
+        </if>
+        ORDER BY TI.ClassCode, TE.SortNum, TI.Identifier, TD.Name ASC
+    </select>
+
+    <select id="getElementCxnItemList_gridList" resultType="java.util.HashMap">
+        SELECT
+            ROW_NUMBER() OVER(ORDER BY TE.SortNum ASC) AS RNUM,
+            TEF.ElementID AS FromID,
+            COALESCE(TIF.Identifier, '') AS SourceID,
+            TIAF.PlainText AS SourceName,
+            TET.ElementID AS ToID,
+            COALESCE(TIT1.Icon, 'img_job.png') AS FromItemTypeImg,
+            TDF.Name AS SourceClassName,
+            COALESCE(TIT.Identifier, '') AS TargetID,
+            TIAT.PlainText AS TargetName,
+            COALESCE(TIT2.Icon, 'img_job.png') AS ToItemTypeImg,
+            TDT.Name AS TargetClassName,
+            TIAC.PlainText AS ConnectionName,
+            TE.ObjectID,
+            TE.ElementID,
+            COALESCE(TE.SortNum::text, '') AS SortNum,
+            TIF.ItemID AS SourceItemID,
+            TIT.ItemID AS TargetItemID
+        FROM XBOLTADM.TB_ELEMENT TE
+        LEFT OUTER JOIN XBOLTADM.TB_ELEMENT TEF
+               ON TEF.ElementID = TE.FromID
+              AND TEF.ModelID = TE.ModelID
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIAF
+               ON TIAF.ItemID = TEF.ObjectID
+              AND TIAF.AttrTypeCode = 'AT00001'
+              AND TIAF.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TIF
+               ON TIF.ItemID = TEF.Link
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TDF
+               ON TDF.TypeCode = TIF.ClassCode
+              AND TDF.LanguageID = CAST(#{languageID} AS integer)
+              AND TDF.Category = 'CLS'
+        LEFT OUTER JOIN XBOLTADM.TB_ELEMENT TET
+               ON TET.ElementID = TE.ToID
+              AND TET.ModelID = TE.ModelID
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIAT
+               ON TIAT.ItemID = TET.ObjectID
+              AND TIAT.AttrTypeCode = 'AT00001'
+              AND TIAT.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TIT
+               ON TIT.ItemID = TET.Link
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TDT
+               ON TDT.TypeCode = TIT.ClassCode
+              AND TDT.LanguageID = CAST(#{languageID} AS integer)
+              AND TDT.Category = 'CLS'
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIAC
+               ON TIAC.ItemID = TE.ObjectID
+              AND TIAC.AttrTypeCode = 'AT00001'
+              AND TIAC.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_TYPE TIT1
+               ON TIF.ItemTypeCode = TIT1.ItemTypeCode
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_TYPE TIT2
+               ON TIT.ItemTypeCode = TIT2.ItemTypeCode
+        WHERE TE.ModelID = CAST(#{modelID} AS bigint)
+          AND TE.CategoryCode = 'MCN'
+          AND TE.FromID IS NOT NULL
+          AND TE.ToID IS NOT NULL
+        <if test="sourceClassCode != null and sourceClassCode != ''">
+            AND TIF.ClassCode = #{sourceClassCode}
+        </if>
+        <if test="targetClassCode != null and targetClassCode != ''">
+            AND TIT.ClassCode = #{targetClassCode}
+        </if>
+        <if test="sourceName != null and sourceName != ''">
+            AND TIAF.PlainText ILIKE CONCAT('%', #{sourceName}, '%')
+        </if>
+        <if test="targetName != null and targetName != ''">
+            AND TIAT.PlainText ILIKE CONCAT('%', #{targetName}, '%')
+        </if>
+    </select>
+
+    <select id="getGroupElementItemList_gridList" resultType="java.util.HashMap">
+        SELECT
+            ROW_NUMBER() OVER(ORDER BY TEC.SortNum, TIC.ClassCode, TIC.Identifier, TIAC.PlainText ASC) AS RNUM,
+            TDG.Name AS GroupClassName,
+            COALESCE(TIG.Identifier, '') AS GroupID,
+            COALESCE(TIAG.PlainText, '') AS GroupItemName,
+            TEG.Link AS GroupItemID,
+            TDC.Name AS ChildClassName,
+            COALESCE(TIT.Icon, '') AS ItemTypeImg,
+            COALESCE(TIC.Identifier, '') AS ChildID,
+            COALESCE(TIAC.PlainText, '') AS ChildItemName,
+            COALESCE(XBOLTADM.fn_GetMyAbsPathForList(TIC.ItemID, CAST(#{languageID} AS integer)), '') AS Path,
+            OWN.Name AS OwnerTeamName,
+            TM.Name AS AuthorName,
+            to_char(TIC.LastUpdated, 'YYYY/MM/DD') AS LastUpdated,
+            TDS.Name AS StatusName,
+            TEC.ObjectID AS ChildItemID,
+            COALESCE(TEC.SortNum::text, '') AS ChildSourtNum,
+            TIC.AuthorID,
+            TIC.ClassCode,
+            TIC.Blocked
+        FROM XBOLTADM.TB_ELEMENT TEC
+        LEFT OUTER JOIN XBOLTADM.TB_ELEMENT TEG
+               ON TEG.ModelID = CAST(#{modelID} AS bigint)
+              AND TEG.Parent IN (
+                    SELECT DISTINCT Parent
+                    FROM XBOLTADM.TB_ELEMENT
+                    WHERE ModelID = CAST(#{modelID} AS bigint)
+                      AND Parent &lt;&gt; (CAST(#{modelID} AS bigint) + 1)
+               )
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TIG
+               ON TIG.ItemID = TEG.Link
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIAG
+               ON TIAG.ItemID = TEG.ObjectID
+              AND TIAG.AttrTypeCode = 'AT00001'
+              AND TIAG.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TDG
+               ON TDG.TypeCode = TIG.ClassCode
+              AND TDG.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM TIC
+               ON TIC.ItemID = TEC.Link
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_ATTR TIAC
+               ON TIAC.ItemID = TEC.ObjectID
+              AND TIAC.AttrTypeCode = 'AT00001'
+              AND TIAC.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TDC
+               ON TDC.TypeCode = TIC.ClassCode
+              AND TDC.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_TEAM_TXT OWN
+               ON TIC.OwnerTeamID = OWN.TeamID
+              AND OWN.LanguageID = CAST(#{languageID} AS integer)
+        LEFT OUTER JOIN XBOLTADM.TB_MEMBER TM
+               ON TIC.AuthorID = TM.MemberID
+        LEFT OUTER JOIN XBOLTADM.TB_DICTIONARY TDS
+               ON TDS.TypeCode = TIC.Status
+              AND TDS.LanguageID = CAST(#{languageID} AS integer)
+              AND TDS.Category = 'ITMSTS'
+        LEFT OUTER JOIN XBOLTADM.TB_ITEM_TYPE TIT
+               ON TIC.ItemTypeCode = TIT.ItemTypeCode
+        WHERE TEC.ModelID = CAST(#{modelID} AS bigint)
+          AND TEC.ModelID = TEG.ModelID
+          AND TEC.Parent = TEG.ElementID
+          AND TEC.CategoryCode IN ('OJ','MOJ')
+        <if test="groupElementCode != null and groupElementCode != ''">
+            AND TEG.ElementID = CAST(#{groupElementCode} AS bigint)
+        </if>
+        <if test="groupClassCode != null and groupClassCode != ''">
+            AND TEG.ClassCode = #{groupClassCode}
+        </if>
+        ORDER BY TIC.ClassCode, TEC.SortNum, TIC.Identifier, TIAC.PlainText
+    </select>
+
+</mapper>
