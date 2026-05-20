@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8">
 <script type="text/javascript" src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.dhtmlx.com/suite/edge/suite.js"></script>
-<link rel="stylesheet" href="https://cdn.dhtmlx.com/suite/edge/suite.css">
+<script src="assets/dhtmlx/suite.js"></script>
+<link rel="stylesheet" href="assets/dhtmlx/suite.css">
 <style>
     .row-css { background: #eef1f7 !important; }
 </style>
@@ -17,7 +17,7 @@
 <script type="text/javascript">
     var modelID = "900800";
     var gridChk = "element";
-    var grid, layout; 
+    var grid; 
 
     $(document).ready(function() {
         $("#layout").css("height", (window.innerHeight - 20) + "px");
@@ -28,12 +28,19 @@
     function view(e){
         gridChk = e;
         if (grid) grid.destructor();
-        if (layout) layout.destructor();
-
-        layout = new dhx.Layout("layout", { rows: [{ id: "a" }] });
 
         var columns = [
-            { width: 350, id: "ItemName", type: "string", header: [{ text: "명칭", align:"center" }, { content: "inputFilter" }], htmlEnable: true },
+            { width: 350, id: "ItemName", type: "string", header: [{ text: "명칭", align:"center" }, { content: "inputFilter" }], htmlEnable: true,
+                template: (value, row) => {
+                    if (row.id === "1") {
+                        return "<span style='font-weight:bold'>" + row.ItemName + "</span>";
+                    }
+                    if (row.icon) {
+                        return "<span style='font-weight:bold'>" + row.ItemName + "</span>";
+                    }
+                    return row.ItemName;
+                }
+            },
             { id: "Path", type: "string", header: [{ text: "경로", align:"center" }, { content: "inputFilter" }]},
             { width: 90, id: "OwnerTeamName", type: "string", header: [{ text: "관리조직", align:"center" }, { content: "inputFilter" }], align: "center"},
             { width: 80, id: "AuthorName", type: "string", header: [{ text: "담당자", align:"center" }, { content: "inputFilter" }], align: "center"},
@@ -49,15 +56,19 @@
             { hidden: true, id: "ClassCode", header: [{ text: "" }, { text: "" }]},
             { hidden: true, id: "AuthorID", header: [{ text: "" }, { text: "" }]},
             { hidden: true, id: "Blocked", header: [{ text: "" }, { text: "" }]},
-            { hidden: true, id: "ElementID", header: [{ text: "" }, { text: "" }]}
+            { hidden: true, id: "ElementID", header: [{ text: "" }, { text: "" }]},
+            { hidden: true, id: "GroupName", header: [{ text: "" }, { text: "" }]}
         ];
 
-        grid = new dhx.Grid(null, {
+        grid = new dhx.Grid("layout", {
             columns: columns,
-            group: { order: "ItemName", panel: false },
-            groupable: true, autoWidth: true, resizable: true, selection: "row", tooltip: false, height: "100%",
+            group: { panel: false },
+            autoWidth: true,
+            resizable: true,
+            selection: "row",
+            tooltip: false,
+            height: "100%"
         });
-        layout.getCell("a").attach(grid);
         fnReload();
     }
 
@@ -90,8 +101,30 @@
     }
     
     function fnReloadGrid(targetGrid, newGridData){
-        targetGrid.data.parse(newGridData);
-        targetGrid.data.forEach(function(item) { if (item.parent === "1") targetGrid.addRowCss(item.id, "row-css"); });
+        var sourceData = (newGridData || []).slice();
+        var classNameById = {};
+
+        sourceData.forEach(function(item) {
+            if (item.parent === "1") {
+                classNameById[item.id] = item.ItemName;
+            }
+        });
+
+        var normalizedData = sourceData
+            .filter(function(item) {
+                return item.id !== "1" && item.parent !== "1";
+            })
+            .map(function(item) {
+                var normalizedItem = Object.assign({}, item);
+                normalizedItem.GroupName = classNameById[item.parent] || item.ClassName || item.classname || "기타";
+                return normalizedItem;
+            });
+
+        if (targetGrid.data.isGrouped()) {
+            targetGrid.data.ungroup();
+        }
+        targetGrid.data.parse(normalizedData);
+        targetGrid.data.group(["GroupName"]);
     }
 </script>
 </body>

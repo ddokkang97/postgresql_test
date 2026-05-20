@@ -1,5 +1,22 @@
 # PostgreSQL Test (Tomcat + Spring MVC + MyBatis)
 
+## Tomcat 실행
+
+cd /workspaces/postgresql_test
+mvn clean package
+
+/workspaces/postgresql_test/apache-tomcat-9.0.105/bin/shutdown.sh
+sleep 3
+rm -f /workspaces/postgresql_test/apache-tomcat-9.0.105/webapps/ROOT.war
+rm -rf /workspaces/postgresql_test/apache-tomcat-9.0.105/webapps/ROOT
+rm -rf /workspaces/postgresql_test/apache-tomcat-9.0.105/work/
+cp target/postgresql-test.war /workspaces/postgresql_test/apache-tomcat-9.0.105/webapps/ROOT.war
+/workspaces/postgresql_test/apache-tomcat-9.0.105/bin/startup.sh
+
+## URL
+https://cuddly-happiness-969prgrw5ww6crj5-8080.app.github.dev/
+
+
 ## 1) PostgreSQL 시작 (Docker)
 ```bash
 cd /workspaces/postgresql_test
@@ -37,7 +54,7 @@ apache-tomcat-9.0.105/bin/startup.sh
 
 ## 7) API 호출
 ```bash
-curl "http://localhost:8080/postgresql-test/test/getModelElmList_pg.do?modelID=1&gridChk=element&languageID=1042"
+curl "https://cuddly-happiness-969prgrw5ww6crj5-8080.app.github.dev/"
 ```
 
 ## 8) 종료
